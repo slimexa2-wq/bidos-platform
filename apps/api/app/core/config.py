@@ -52,6 +52,10 @@ class Settings:
     #: 是常态，2026-09-30 事故）。超时仍未就绪则退出交给 launchd 重启重试；
     #: 0 = 关闭等待（恢复旧的立即降级 mock 行为）。
     startup_db_wait: int = int(os.getenv("BIDOS_STARTUP_DB_WAIT", "120"))
+    auto_scan: bool = os.getenv("BIDOS_AUTO_SCAN", "1").strip().lower() not in {"0", "false", "off"}
+    enable_auto_sync: bool = os.getenv("BIDOS_ENABLE_AUTO_SYNC", "0").strip() == "1"
+    profile_library: str = os.getenv("BIDOS_PROFILE_LIBRARY", "")
+    workbook_dir: str = os.getenv("BIDOS_WORKBOOK_DIR", "")
 
 
 settings = Settings()

@@ -203,12 +203,7 @@ def _squash(raw: float) -> float:
     return raw / (1.0 + raw)
 
 
-def _as_aware(value: datetime | None) -> datetime | None:
-    if value is None:
-        return None
-    if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value
+from app.utils.datetime_utils import as_aware as _as_aware
 
 
 def parse_time_hint(query: str, now: datetime | None = None) -> tuple[datetime, datetime] | None:

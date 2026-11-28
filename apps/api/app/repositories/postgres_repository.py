@@ -224,12 +224,11 @@ def _as_dt(value: Any) -> datetime | None:
     return None
 
 
+from app.utils.datetime_utils import as_aware
+
 def _as_aware(value: Any) -> datetime | None:
     """比较用时间：naive 一律按 UTC 处理，避免 naive/aware 相减报错。"""
-    dt = _as_dt(value)
-    if dt is None:
-        return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return as_aware(_as_dt(value))
 
 
 def _as_date(value: Any) -> date | None:

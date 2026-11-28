@@ -258,27 +258,7 @@ def _safe_trust_level(value: Any) -> TrustLevel:
         return TrustLevel.reference
 
 
-def _as_aware(value: Any) -> datetime | None:
-    """比较用时间。naive 一律按 UTC 处理，避免 naive/aware 相减报错。
-
-    EvidenceSource 返回的是 ISO 字符串（如 ``2026-09-24T10:00:00+00:00``），
-    这里做确定性解析；解析不出来就返回 None（进 unknown），绝不猜日期。
-    """
-    if value is None:
-        return None
-    if isinstance(value, datetime):
-        dt = value
-    elif isinstance(value, str):
-        raw = value.strip()
-        if not raw:
-            return None
-        try:
-            dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-        except ValueError:
-            return None
-    else:
-        return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+from app.utils.datetime_utils import as_aware as _as_aware
 
 
 def _iso(value: Any) -> str | None:
