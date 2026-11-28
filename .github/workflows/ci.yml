@@ -1,0 +1,17 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install fastapi pydantic sqlalchemy httpx pyyaml pytest openpyxl beautifulsoup4 apscheduler uvicorn lxml python-docx
+      - run: PYTHONPATH=apps/api pytest tests/backend/test_datetime_and_settings.py
+      - run: python3 scripts/arch_check.py

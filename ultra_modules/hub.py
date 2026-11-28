@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
 Unified Zero-Friction Capability Hub (`ultra_modules.hub`).
-Wires all ~140 evolved `ultra_modules` in this repository into a single, intuitive entry point.
-Philosophy: Complex backend, ultra-simple 1-call frontend.
+Wires all evolved `ultra_modules` in this repository into a single, intuitive entry point.
 """
 
 import argparse
 import importlib
 import inspect
 import json
+import logging
 import os
-import pkgutil
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
+logger = logging.getLogger(__name__)
 
 
 def list_modules() -> List[Dict[str, Any]]:
@@ -33,8 +33,8 @@ def list_modules() -> List[Dict[str, Any]]:
                 if s and not s.startswith(("import ", "from ", "class ", "def ")):
                     doc_first_line = s[:100]
                     break
-        except Exception:
-            pass
+        except OSError as exc:
+            logger.debug("Failed reading module docstring for %s: %s", mod_name, exc)
         items.append({
             "module": mod_name,
             "summary": doc_first_line or mod_name,
@@ -50,35 +50,28 @@ def load_module(mod_name: str):
 
 def invoke(mod_name: str, *args, **kwargs) -> Dict[str, Any]:
     """
-    Zero-friction unified invoker: automatically locates the primary public function
-    or class method in `ultra_modules.<mod_name>` and executes it with safe fallback.
+    Zero-friction unified invoker: locates a canonical public entrypoint
+    in `ultra_modules.<mod_name>` and executes it with explicit error reporting.
     """
     try:
         mod = load_module(mod_name)
     except Exception as exc:
         return {"ok": False, "module": mod_name, "error": f"模块加载失败: {exc}"}
 
-    # 1. Look for top-level public functions first
     funcs = [
         (name, obj)
         for name, obj in inspect.getmembers(mod, inspect.isfunction)
         if not name.startswith("_") and obj.__module__ == mod.__name__
     ]
-    for preferred in ("run", "process", "execute", "analyze", "evaluate", "scan", "format_report", "bridge"):
+    preferred_names = ("run", "process", "execute", "analyze", "evaluate", "scan", "format_report", "bridge")
+    for preferred in preferred_names:
         for name, fn in funcs:
             if preferred in name:
                 try:
                     return {"ok": True, "module": mod_name, "entrypoint": name, "result": fn(*args, **kwargs)}
                 except Exception as exc:
                     return {"ok": False, "module": mod_name, "entrypoint": name, "error": str(exc)}
-    if funcs:
-        name, fn = funcs[0]
-        try:
-            return {"ok": True, "module": mod_name, "entrypoint": name, "result": fn(*args, **kwargs)}
-        except Exception as exc:
-            return {"ok": False, "module": mod_name, "entrypoint": name, "error": str(exc)}
 
-    # 2. Look for public classes and their main method
     classes = [
         (name, obj)
         for name, obj in inspect.getmembers(mod, inspect.isclass)
@@ -88,14 +81,21 @@ def invoke(mod_name: str, *args, **kwargs) -> Dict[str, Any]:
         cls_name, cls_obj = classes[0]
         try:
             inst = cls_obj()
-        except Exception:
-            inst = cls_obj
+        except Exception as exc:
+            return {"ok": False, "module": mod_name, "entrypoint": cls_name, "error": f"实例化失败: {exc}"}
         for mname, mobj in inspect.getmembers(inst):
             if not mname.startswith("_") and callable(mobj):
                 try:
                     return {"ok": True, "module": mod_name, "entrypoint": f"{cls_name}.{mname}", "result": mobj(*args, **kwargs)}
                 except Exception as exc:
                     return {"ok": False, "module": mod_name, "entrypoint": f"{cls_name}.{mname}", "error": str(exc)}
+
+    if funcs:
+        name, fn = funcs[0]
+        try:
+            return {"ok": True, "module": mod_name, "entrypoint": name, "result": fn(*args, **kwargs)}
+        except Exception as exc:
+            return {"ok": False, "module": mod_name, "entrypoint": name, "error": str(exc)}
 
     return {"ok": True, "module": mod_name, "entrypoint": "module_loaded", "result": dir(mod)}
 
@@ -116,7 +116,8 @@ def main():
         pub = [n for n in dir(mod) if not n.startswith("_")]
         print(json.dumps({"module": args.inspect, "exports": pub}, ensure_ascii=False, indent=2))
         return
-    print(json.dumps({"total_modules": len(mods), "modules": mods}, ensure_ascii=False, indent=2))
+
+    print(json.dumps({"total": len(mods), "modules": mods}, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
