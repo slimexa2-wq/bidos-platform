@@ -13,6 +13,18 @@ def env_flag(name: str, default: str = "false") -> bool:
     return os.getenv(name, default).strip().lower() in _TRUE_VALUES
 
 
+def is_auto_scan_enabled() -> bool:
+    return os.getenv("BIDOS_AUTO_SCAN", "1").strip().lower() not in {"0", "false", "off"}
+
+
+def is_auto_sync_enabled() -> bool:
+    return os.getenv("BIDOS_ENABLE_AUTO_SYNC", "0").strip() == "1"
+
+
+def get_profile_library() -> str:
+    return os.getenv("BIDOS_PROFILE_LIBRARY", "")
+
+
 @dataclass(frozen=True)
 class Settings:
     app_env: str = os.getenv("BIDOS_ENV", "development")

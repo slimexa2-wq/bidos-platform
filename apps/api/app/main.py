@@ -131,7 +131,9 @@ async def start_periodic_scan() -> None:
         logger.info("事件扫描已交由调度宿主（APScheduler）负责，asyncio 兜底循环不再启动")
         return
 
-    enabled = os.getenv("BIDOS_AUTO_SCAN", "1").strip().lower() not in {"0", "false", "off"}
+    from app.core.config import is_auto_scan_enabled
+
+    enabled = is_auto_scan_enabled()
     if not enabled or event_scanner is None:
         return
 
@@ -811,11 +813,10 @@ def identify_registration_materials(payload: dict[str, Any]):
     body: {"announcement_text": "...", "bid_amount": 50000, "library_root": "/path/公司资料"}
     返回 materials（与前端 materials 结构兼容）+ unknown_requirements。
     """
-    import os as _os
-
+    from app.core.config import get_profile_library
     from app.services.registration_materials import CompanyProfileLibrary, identify_required_materials
 
-    library_root = payload.get("library_root") or _os.getenv("BIDOS_PROFILE_LIBRARY", "")
+    library_root = payload.get("library_root") or get_profile_library()
     library = CompanyProfileLibrary(library_root) if library_root else None
     return identify_required_materials(
         announcement_text=str(payload.get("announcement_text", "")),
@@ -1812,8 +1813,9 @@ def start_blind_collection():
         write_state({'resultMonitor': {**monitor, 'status': '等待下一轮自动重试'}})
     previous_report = read_state().get("collection") or {}
     previous = previous_report.get("lastRun", "")
+    from app.core.config import is_auto_sync_enabled
     from app.services.blind_workspace import TZ
-    if os.getenv("BIDOS_ENABLE_AUTO_SYNC", "0") == "1":
+    if is_auto_sync_enabled():
         Thread(target=lambda: scheduler.run_managed_job('blind_candidate_details', refresh_candidate_details, external=True) if scheduler else refresh_candidate_details(), name="blind-candidate-details", daemon=True).start()
     now = datetime.now(TZ)
     scheduled_today = now.replace(hour=COLLECTION_HOUR, minute=COLLECTION_MINUTE, second=0, microsecond=0)
@@ -1822,7 +1824,7 @@ def start_blind_collection():
     # 注意用工作日日历判断，不能只看 weekday —— 调休上班的周六是工作日，要补。
     today_is_working_day = is_working_day(now.date())
     missed = now >= scheduled_today and today_is_working_day and (last_run is None or last_run < scheduled_today)
-    if os.getenv("BIDOS_ENABLE_AUTO_SYNC", "0") == "1" and (missed or (today_is_working_day and previous_report.get("status") == "采集中")):
+    if is_auto_sync_enabled() and (missed or (today_is_working_day and previous_report.get("status") == "采集中")):
         Thread(target=lambda: scheduler.run_managed_job('blind_daily_collection', scheduled_collect, external=True) if scheduler else scheduled_collect(), name="blind-collection", daemon=True).start()
 
 

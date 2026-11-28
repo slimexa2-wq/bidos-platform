@@ -42,6 +42,10 @@ def main() -> int:
             if isinstance(node, ast.ExceptHandler) and len(node.body) == 1 and isinstance(node.body[0], ast.Pass):
                 errors.append(f"ultra_modules/hub.py:{node.lineno} silent except-pass is forbidden")
 
+    main_py = APP_DIR / "main.py"
+    if main_py.is_file() and "os.getenv(" in main_py.read_text(encoding="utf-8"):
+        errors.append("apps/api/app/main.py must read env flags via app.core.config instead of os.getenv(")
+
     if errors:
         for err in errors:
             print(f"[ARCH-CHECK FAIL] {err}", file=sys.stderr)
